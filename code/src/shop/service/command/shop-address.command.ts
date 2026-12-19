@@ -1,8 +1,12 @@
-import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 import { ShopAddressType } from '../../shop-address-type.enum';
 
 export class ShopAddressCommand {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsUUID()
+  readonly uuid?: string;
+
   @IsEnum(ShopAddressType)
   readonly type: ShopAddressType;
 

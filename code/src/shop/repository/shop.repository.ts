@@ -189,18 +189,29 @@ export class ShopRepository {
     shopUuid: string,
     addresses: ShopAddressCommand[],
   ): Promise<void> {
-    await manager.delete(ShopAddressModel, { shopUuid });
-    if (addresses.length > 0) {
-      await manager.insert(
-        ShopAddressModel,
-        addresses.map((address, sortOrder) => ({
-          shopUuid,
-          type: address.type,
-          address: address.address,
-          comment: address.comment ?? null,
-          sortOrder,
-        })),
-      );
+    const existing = await manager.find(ShopAddressModel, { where: { shopUuid } });
+    const existingUuids = new Set(existing.map(({ uuid }) => uuid));
+    const retained = new Set<string>();
+    for (const address of addresses) {
+      if (address.uuid === undefined) continue;
+      const uuid = address.uuid.toLowerCase();
+      if (!existingUuids.has(uuid)) throw new BadRequestException('Address does not belong to this shop');
+      if (retained.has(uuid)) throw new BadRequestException('Duplicate address UUID');
+      retained.add(uuid);
+    }
+
+    for (const address of existing) {
+      if (!retained.has(address.uuid)) await manager.delete(ShopAddressModel, { shopUuid, uuid: address.uuid });
+    }
+    for (const [sortOrder, address] of addresses.entries()) {
+      const values = {
+        type: address.type,
+        address: address.address,
+        comment: address.comment ?? null,
+        sortOrder,
+      };
+      if (address.uuid === undefined) await manager.insert(ShopAddressModel, { shopUuid, ...values });
+      else await manager.update(ShopAddressModel, { shopUuid, uuid: address.uuid }, values);
     }
   }
 
